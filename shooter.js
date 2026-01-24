@@ -1,78 +1,70 @@
 const cvs = document.getElementById("shooter");
 const ctx = cvs.getContext("2d");
 
-//set screen dimensions
+// ================= SCREEN =================
 const SCREEN = {
     width: 700,
     height: 500
-}
+};
 
 cvs.width = SCREEN.width;
 cvs.height = SCREEN.height;
 
-//set game states
-let State = Object.freeze({
+// ================= GAME STATE =================
+const State = Object.freeze({
     Menu: "Menu",
     Playing: "Playing",
-    Puased: "Paused",
+    Paused: "Paused",
     GameOver: "GameOver"
-})
+});
 
 let currentState = State.Playing;
 
+// ================= GAME DATA =================
 let score = 0;
 let lives = 4;
 let numberOfEnemies = 7;
 let bulletCreated = false;
 
+const keys = {};
 
-const keys = {}
-
-//get user input
+// ================= INPUT =================
 window.addEventListener("keydown", e => keys[e.key] = true);
 window.addEventListener("keyup", e => keys[e.key] = false);
 
-let backgroundImg, playerImg, enemyImg, bulletImg;
+// ================= IMAGES =================
+let backgroundImg = new Image();
+let playerImg = new Image();
+let enemyImg = new Image();
+let bulletImg = new Image();
 
-//create player
+backgroundImg.src = "assets/images/bg/background2.png";
+playerImg.src = "assets/images/player.png";
+enemyImg.src = "assets/images/villain.png";
+bulletImg.src = "assets/images/bullet.png";
+
+// ================= PLAYER =================
 let player = {
     x: SCREEN.width / 2 - 32,
     y: SCREEN.height - 64,
     width: 64,
     height: 64,
     speed: 8
-}
-//bullet
+};
+
+// ================= BULLET =================
 let bull = {
-    x: player.x + 17,
-    y: player.y - 22,
-    speed: 8,
+    x: 0,
+    y: 0,
     width: 20,
-    height: 20        
-}
-LoadImages();
+    height: 20,
+    speed: 12
+};
 
-function drawHeading(){
-    //draw heading
-    ctx.fillStyle = "yellow";
-    ctx.fillRect(0, 0, SCREEN.width, 32)
-    
-    //draw lives
-    ctx.fillStyle = "green";
-    ctx.font = "38px Arial";
-    ctx.fillText("Lives: " + lives, SCREEN.width / 4, 28);
-    
-
-    //draw score   
-    ctx.fillStyle = "red";
-    ctx.font = "35px Changa One";
-    ctx.fillText("Score: " + score, SCREEN.width / 2, 28);
-}
-
-//create enemies
+// ================= ENEMIES =================
 let enemies = [];
 
-//check overlap before populating enemy array
+// AABB collision
 function isOverlapping(a, b) {
     return (
         a.x < b.x + b.width &&
@@ -82,126 +74,122 @@ function isOverlapping(a, b) {
     );
 }
 
-function spawnEnemy(enemies, width, height) {
-    const enemySize = 64;
-    const maxAttempts = 50;
+function spawnEnemy() {
+    const size = 64;
 
-    for (let attempt = 0; attempt < maxAttempts; attempt++) {
-        let enemy = {
-            x: Math.random() * (SCREEN.width - enemySize),
-            y: Math.floor(Math.random() * (SCREEN.height / 2) + 32),
-            width: enemySize,
-            height: enemySize,
-            speed: Math.random() * 3 + 1
-        };
-
-        let overlapping = false;
-
-        for (let existing of enemies) {
-            if (isOverlapping(enemy, existing)) {
-                overlapping = true;
-                break;
-            }
-        }
-
-        if (!overlapping) {
-            enemies.push(enemy);
-            return;
-        }
-    }
-
-    console.warn("Could not place enemy without overlap");
+    enemies.push({
+        x: Math.random() * (SCREEN.width - size),
+        y: Math.random() * (SCREEN.height / 2) + 32,
+        width: size,
+        height: size,
+        speed: Math.random() * 3 + 1
+    });
 }
 
-// spawn enemies on count
-for(let i = 0; i < numberOfEnemies; i++){
-    spawnEnemy(enemies, 64, 64)
+// initial enemies
+for (let i = 0; i < numberOfEnemies; i++) {
+    spawnEnemy();
 }
 
-//load images
-function LoadImages(){
-    backgroundImg = new Image();
-    backgroundImg.src = "assets/images/background.png"
+// ================= UPDATE =================
+function MovePlayer() {
+    if (keys["ArrowLeft"] && player.x > 0)
+        player.x -= player.speed;
 
-    playerImg = new Image();
-    playerImg.src = "assets/images/player.png"
-    
-    bulletImg = new Image();
-    bulletImg.src = "assets/images/bullet.png"
-
-    enemyImg = new Image();
-    enemyImg.src = "assets/images/villain.png"
- 
+    if (keys["ArrowRight"] && player.x < SCREEN.width - player.width)
+        player.x += player.speed;
 }
 
-function MovePlayer(){   
-        if(keys["ArrowLeft"] && player.x > 0 ) player.x -= player.speed;
-        if(keys["ArrowRight"] && player.x < SCREEN.width - player.width) player.x += player.speed; 
-    }
-    
-    function MakeBullet(){  
-        ctx.drawImage(bulletImg, bull.x, bull.y, bull.width, bull.height)
+function HandleBullet() {
+    // create bullet
+    if (keys[" "] && !bulletCreated) {
         bulletCreated = true;
+        bull.x = player.x + player.width / 2 - bull.width / 2;
+        bull.y = player.y;
     }
-    function MoveBullet(){
+
+    // move bullet
+    if (bulletCreated) {
         bull.y -= bull.speed;
-        if(bull.y < 0) bulletCreated = false;
-        
-        if(keys[" "] && !bulletCreated){
-            bull.x = player.x + 17;
-            bull.y = player.y - 22;
+
+        if (bull.y + bull.height < 0) {
+            bulletCreated = false;
         }
+    }
 }
 
+function MoveEnemies() {
+    enemies.forEach(e => {
+        e.x += e.speed;
 
-function MoveEnemies(){
-    enemies.forEach(ene => {
-        ene.x -= ene.speed
-        if(ene.x < 0) ene.speed += -1;
-        if(ene.x > SCREEN.width - ene.width) ene.speed += 1;
-    })
+        if (e.x <= 0 || e.x >= SCREEN.width - e.width) {
+            e.speed *= -1;
+        }
+    });
 }
 
+function checkCollision() {
+    if (!bulletCreated) return;
 
-function drawEnemies(){
-    enemies.forEach(villain => ctx.drawImage(enemyImg, villain.x, villain.y, villain.width, villain.height)); 
+    for (let i = enemies.length - 1; i >= 0; i--) {
+        if (isOverlapping(enemies[i], bull)) {
+            enemies.splice(i, 1);   // REMOVE ENEMY
+            bulletCreated = false;  // DESTROY BULLET
+            score += 10;
+            break;
+        }
+    }
 }
 
-function GameLoop(){
-    if(currentState != State.Playing) return;
-    //clear screen first
+// ================= DRAW =================
+function drawHeading() {
+    ctx.fillStyle = "yellow";
+    ctx.fillRect(0, 0, SCREEN.width, 32);
+
+    ctx.fillStyle = "green";
+    ctx.font = "24px Arial";
+    ctx.fillText("Lives: " + lives, 20, 24);
+
+    ctx.fillStyle = "red";
+    ctx.fillText("Score: " + score, SCREEN.width - 150, 24);
+}
+
+function drawEnemies() {
+    enemies.forEach(e =>
+        ctx.drawImage(enemyImg, e.x, e.y, e.width, e.height)
+    );
+}
+
+function Draw() {
     ctx.clearRect(0, 0, SCREEN.width, SCREEN.height);
+
+    ctx.drawImage(backgroundImg, 0, 0, SCREEN.width, SCREEN.height);
+    drawHeading();
+    ctx.drawImage(playerImg, player.x, player.y, player.width, player.height);
+    drawEnemies();
+
+    if (bulletCreated) {
+        ctx.drawImage(bulletImg, bull.x, bull.y, bull.width, bull.height);
+    }
+}
+
+// ================= GAME LOOP =================
+function Update() {
+    MovePlayer();
+    HandleBullet();
+    MoveEnemies();
+    checkCollision();
+}
+
+function GameLoop() {
+    if (currentState !== State.Playing) return;
 
     Update();
     Draw();
-
-    requestAnimationFrame(GameLoop)
+    requestAnimationFrame(GameLoop);
 }
 
-//start game when enemy has loaded
-enemyImg.onload =() => {
+// ================= START =================
+enemyImg.onload = () => {
     GameLoop();
-}
-
-function Draw(){
-    //draw background
-    ctx.drawImage(backgroundImg, 0, 0, SCREEN.width, SCREEN.height)
-
-    //draw heading
-    drawHeading();  
-  
-    //draw player
-    ctx.drawImage(playerImg, player.x, player.y, player.width, player.height)
-
-    //draw enemies
-    drawEnemies();
-
-    MakeBullet()
-    
-}
-
-function Update(){
-    MoveEnemies();
-    MovePlayer();
-    if(bulletCreated) MoveBullet();
-}
+};

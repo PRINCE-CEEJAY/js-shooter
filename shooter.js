@@ -3,7 +3,7 @@ const ctx = cvs.getContext("2d");
 
 // ================= SCREEN =================
 const SCREEN = {
-    width: 700,
+    width: 800,
     height: 500
 };
 
@@ -25,6 +25,7 @@ let score = 0;
 let lives = 4;
 let numberOfEnemies = 7;
 let bulletCreated = false;
+let tiltAngle = 0;
 
 const keys = {};
 
@@ -38,17 +39,21 @@ let playerImg = new Image();
 let enemyImg = new Image();
 let bulletImg = new Image();
 
-backgroundImg.src = "assets/images/bg/background2.png";
-playerImg.src = "assets/images/player.png";
-enemyImg.src = "assets/images/villain.png";
+backgroundImg.src = "assets/images/startScreenBackground.png";
+playerImg.src = "assets/images/spaceship.png";
+enemyImg.src = "assets/images/invader.png";
 bulletImg.src = "assets/images/bullet.png";
+
+// ================= AUDIO =================
+let shoot = new Audio();
+shoot.src = "assets/audio/shoot.wav";
 
 // ================= PLAYER =================
 let player = {
     x: SCREEN.width / 2 - 32,
     y: SCREEN.height - 64,
-    width: 64,
-    height: 64,
+    width: 46,
+    height: 46,
     speed: 8
 };
 
@@ -93,17 +98,22 @@ for (let i = 0; i < numberOfEnemies; i++) {
 
 // ================= UPDATE =================
 function MovePlayer() {
-    if (keys["ArrowLeft"] && player.x > 0)
+    if (keys["ArrowLeft"] && player.x > 0){
         player.x -= player.speed;
+        tiltAngle = -0.2;
+    }
 
-    if (keys["ArrowRight"] && player.x < SCREEN.width - player.width)
+    if (keys["ArrowRight"] && player.x < SCREEN.width - player.width){
         player.x += player.speed;
+        tiltAngle = 0.2;
+    }
 }
 
 function HandleBullet() {
     // create bullet
     if (keys[" "] && !bulletCreated) {
         bulletCreated = true;
+        shoot.play();
         bull.x = player.x + player.width / 2 - bull.width / 2;
         bull.y = player.y;
     }
@@ -119,11 +129,11 @@ function HandleBullet() {
 }
 
 function MoveEnemies() {
-    enemies.forEach(e => {
-        e.x += e.speed;
+    enemies.forEach(enemy => {
+        enemy.x += enemy.speed;
 
-        if (e.x <= 0 || e.x >= SCREEN.width - e.width) {
-            e.speed *= -1;
+        if (enemy.x <= 0 || enemy.x >= SCREEN.width - enemy.width) {
+            enemy.speed *= -1;
         }
     });
 }
@@ -159,13 +169,27 @@ function drawEnemies() {
         ctx.drawImage(enemyImg, e.x, e.y, e.width, e.height)
     );
 }
+function drawPlayer(){
+    ctx.save()
 
+    ctx.translate(player.x + player.width/2, player.y+player.height / 2, player.width, player.height)
+    
+    ctx.rotate(tiltAngle)
+    
+    ctx.translate(-player.x - player.width/2, -player.y-player.height / 2, player.width, player.height)
+
+    ctx.drawImage(playerImg, player.x, player.y-player.height/2, player.width, player.height);
+
+    ctx.restore();
+
+    tiltAngle = 0;
+}
 function Draw() {
     ctx.clearRect(0, 0, SCREEN.width, SCREEN.height);
-
     ctx.drawImage(backgroundImg, 0, 0, SCREEN.width, SCREEN.height);
+
     drawHeading();
-    ctx.drawImage(playerImg, player.x, player.y, player.width, player.height);
+    drawPlayer();
     drawEnemies();
 
     if (bulletCreated) {
